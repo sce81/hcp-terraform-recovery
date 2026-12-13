@@ -12,6 +12,14 @@ Identify the HCP organization and workspace selection, Terraform and provider ve
 
 Inspect the actual child module source at the correct version. Resolve nested paths, `count`, `for_each`, conditions, and provider mappings. Mark addresses unverified when source or version is unavailable. A workspace selected by tags can represent more than one environment. Establish the exact workspace and input values before proceeding.
 
+### Determine environment and variables
+
+Identify the exact HCP Terraform workspace, environment, account or subscription, and region before selecting inputs. The same root code may serve multiple HCP workspaces with different workspace variables and variable sets. Do not equate an HCP workspace automatically with a local Terraform CLI workspace. Maintain separate recovery directories and state for each environment and explicitly document the value of `terraform.workspace` if configuration uses it.
+
+Search the supplied working directory and relevant accessible sibling or parent configuration for variable declarations and defaults, `terraform.tfvars`, `*.auto.tfvars`, explicitly selected tfvars files, environment-specific configuration, scripts, CI definitions, and Terraform that creates HCP workspaces, `tfe_variable` resources, variable sets, or module inputs that populate them. Trace expressions and references to their source and apply Terraform's input precedence and the original workspace's variable-set and run configuration where supported by evidence. Do not assume a local tfvars file was actually used by an HCP run, or that a declared default was the effective workspace value. Inspect existing available execution records or exported settings if provided, without relying on HCP Terraform during the outage. Keep credentials and sensitive values out of logs, reports, and version control.
+
+Produce a per-environment input inventory with source, precedence, evidence, and unresolved values. Workspace-sensitive values cannot be recovered from configuration merely because they are declared. When effective values remain missing, conflicting, stale, or ambiguous, explain what is needed and guide the operator to provide the applicable tfvars file, workspace export, non-sensitive value, or secure secret reference. Do not guess or silently substitute a value. Pause dependent plans until the required inputs are established.
+
 ### Isolate recovery
 
 Preserve the original checkout and create a separate working copy for the affected environment. Disable its `cloud` or remote backend configuration and use an isolated local state, or an available independent backend with locking. Do not migrate inaccessible state. Record the state location, access controls, secure backups, and coordination arrangements. Local state does not coordinate separate working copies. Treat state, plans, logs, variables, and credentials as sensitive.
@@ -36,6 +44,8 @@ Use read-only service APIs to discover candidate objects. Match them using verif
 
 Build a table with full resource address and instance key, provider and alias, account or subscription, region, existing object identifier, provider-specific import ID, evidence, import support, dependencies, and blockers. Verify that each object maps to only one address in the recovery state. Identify objects that may also be managed by another workspace or the unavailable original state.
 
+Prefer provider data sources to retrieve import identifiers dynamically from the target API when supported by the installed Terraform and provider versions. Use verified, environment-specific lookup criteria and the correct provider alias. Require an unambiguous result and verify it against the mapping table before importing. Import IDs and any import `for_each` collection must be known during planning; data sources deferred until apply cannot supply them. When no suitable data source exists, a lookup is ambiguous, or the provider requires a composite identifier that cannot be constructed reliably, explain the limitation and use a verified API-discovered identifier supplied securely as an explicit input, or stop and request the missing information. Never invent identifiers or weaken lookup filters to force a match.
+
 Identify non-importable resources and state-only values, including generated private keys, secrets, and write-only values. Explain their recovery limitations without claiming that import can recreate them.
 
 ### Prepare and review imports
@@ -52,6 +62,8 @@ import {
 Check Terraform version compatibility and document unsupported resources. Run formatting and validation when dependencies are available. Create a saved plan and inspect all imports, creates, updates, replacements, deletions, and sensitive or computed changes. Applying an import plan can also change infrastructure.
 
 Resolve unexpected changes where possible. Do not apply a plan containing unexpected infrastructure changes without explicit approval of those specific changes. Do not use targeting to avoid understanding the full plan. Present the exact commands, mappings, full plan summary, uncertainty, and state backup approach. Obtain explicit approval of the specific reviewed apply before executing it. Apply only the reviewed saved plan and regenerate it if circumstances change.
+
+Aim for an import-only plan with zero resource additions, updates, replacements, or deletions, followed by a zero-change plan. Treat any proposed creation, removal, replacement, or other modification as a prominent warning, explain its cause and impact, and investigate missing imports, environment inputs, drift, or mismatched configuration. Distinguish an import action from a proposed resource addition. If a truly unavoidable change remains, show the exact change and its consequences and obtain explicit approval before applying it. Never call a nonzero plan safe merely because it is close to zero.
 
 ### Verify and reconcile
 
